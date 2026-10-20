@@ -88,7 +88,7 @@ class IngredientModel(SortTableModel):
             + [f"{metric}/unit" for metric in cookbook.metrics]
             + ["Unit"]
         )
-        self.align = ["left"] + ["right"] * len(cookbook.metrics) + ["left"]
+        self.align = ["left"] + ["right"] * len(cookbook.metrics) + ["center"]
         super().__init__(parent, cookbook.ingredients)
 
     def get_data(self, row: int, col: int) -> Optional[str]:

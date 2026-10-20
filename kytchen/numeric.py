@@ -8,7 +8,7 @@ Numeric = Union[Decimal, int, float, str]
 
 
 def num(value: Numeric) -> Decimal:
-    value = Decimal(value)
+    value = Decimal(repr(value) if isinstance(value, float) else value)
     if not value.is_finite():
         raise ValueError("expected finite amount")
     if value < 0:
