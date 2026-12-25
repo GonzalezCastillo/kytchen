@@ -33,7 +33,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtGui import QAction, QKeySequence, QMouseEvent, QPalette, QShortcut
 from decimal import Decimal
-from .numeric import exact_string, amount_string
+from .numeric import num_string, exact_string, amount_string
 from .widgets import (
     show_error,
     symbol_button,
@@ -528,11 +528,27 @@ class EntriesModel(CoreTableModel):
         self.cookbook = self.owner.cookbook
         self.header_names = [self.item_name.capitalize(), "Amount"]
         self.servings = Decimal(1)
+        self.metrics: list[str] = []
         super().__init__(parent, entries)
+        self.update_metrics()
+
+    def update_metrics(self) -> None:
+        if self.metrics == self.cookbook.metrics:
+            for col in range(2, self.ncols):
+                self.update_col(col)
+            return
+        self.beginResetModel()
+        self.metrics = list(self.cookbook.metrics)
+        self.header_names = self.header_names[:2] + self.metrics
+        self.align = ["left", "right"] + ["right"] * len(self.metrics)
+        self.ncols = len(self.header_names)
+        self.not_editable = list(range(2, self.ncols))
+        self.endResetModel()
 
     def set_servings(self, servings: Decimal) -> None:
         self.servings = servings
         self.update_col(1)
+        self.update_metrics()
 
     def deep_data(self, row: int, col: int, is_display: bool) -> Optional[str]:
         component: Union[Ingredient, Recipe] = self.content[row][0]
@@ -549,7 +565,8 @@ class EntriesModel(CoreTableModel):
                 )
             else:
                 return str(amount)
-        return None
+        metric = component.get_metric(self.metrics[col - 2])
+        return num_string(amount * self.servings * metric)
 
     def set_data(self, row: int, col: int, value: Any) -> bool:
         if col == 0:
@@ -606,3 +623,15 @@ class EntriesTable(FixTable):
         self.table.setItemDelegateForColumn(
             0, ChoiceDelegate(self.table, self.model.choices)
         )
+        self.model.modelReset.connect(self.show_metrics)
+        self.show_metrics()
+
+    def set_editable(self, edit: bool) -> None:
+        super().set_editable(edit)
+        self.show_metrics()
+
+    def show_metrics(self) -> None:
+        columns = list(range(2, self.model.ncols))
+        self.resize_columns([], [], [], columns)
+        for col in columns:
+            self.table.setColumnHidden(col, not self.is_editable)

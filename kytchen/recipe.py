@@ -279,6 +279,10 @@ class RecipeView(DetailView):
         self.save_button.setVisible(not edit)
         self.update_servings()
 
+    def refresh(self) -> None:
+        super().refresh()
+        self.amounts_table.model.update_metrics()
+
     def update_servings(self) -> None:
         self.amounts_table.model.set_servings(
             Decimal(1) if self.editing else self.servings_box.servings()

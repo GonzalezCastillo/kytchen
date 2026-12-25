@@ -353,6 +353,8 @@ class MealplanView(DetailView):
 
     def refresh(self) -> None:
         super().refresh()
+        for view in self.views:
+            view.model.update_metrics()
         self.shopping_view.model.beginResetModel()
         self.shopping_view.model.content = self.mealplan.get_shopping_list()
         self.shopping_view.model.endResetModel()
