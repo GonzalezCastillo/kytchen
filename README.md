@@ -1,6 +1,8 @@
-<img src="https://raw.githubusercontent.com/GonzalezCastillo/kytchen/master/kytchen/gui/kytchen.png" alt="Kytchen icon" width="96">
+<p align="center">
+  <img src="https://raw.githubusercontent.com/GonzalezCastillo/kytchen/master/kytchen/gui/kytchen.png" alt="Kytchen icon" width="96">
+</p>
 
-# Kytchen 
+<h1 align="center">Kytchen</h1>
 
 This is a simple Python utility for handling recipes and meal plans. For recipes, Kytchen lets you:
 
@@ -15,7 +17,9 @@ For meal plans, it can:
 - Keep track of your average daily caloric intake, as well as the average of any other metric that you define.
 - Generate a shopping list for every meal plan.
 
-<img src="https://raw.githubusercontent.com/GonzalezCastillo/kytchen/master/doc/screenshot.png" alt="Screenshot of the Kytchen GUI" width="700">
+<p align="center">
+  <img src="https://raw.githubusercontent.com/GonzalezCastillo/kytchen/master/doc/screenshot.png" alt="Screenshot of the Kytchen GUI" width="700">
+</p>
 
 ## Installation
 

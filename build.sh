@@ -7,5 +7,6 @@ pyinstaller --noconfirm --clean --windowed \
     --osx-bundle-identifier ink.sgc.kytchen \
     --icon=kytchen/gui/kytchen.png \
     --add-data="kytchen/gui/kytchen.png:kytchen/gui" \
-    launch.py
+    --paths . \
+    kytchen/gui/__main__.py
 
