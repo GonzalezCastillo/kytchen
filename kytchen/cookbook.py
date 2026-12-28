@@ -1,9 +1,5 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING, Any, Optional, Union
-from PyQt6.QtWidgets import QWidget
-
-if TYPE_CHECKING:
-    from .app import MainWindow
+from typing import Any, Optional, Union
 
 import json
 from decimal import Decimal
@@ -13,9 +9,12 @@ from .ingredient import Ingredient
 from .recipe import Recipe
 from .mealplan import Mealplan
 from .numeric import num, Numeric
-from .widgets import show_error, ask_confirmation
 
 DEFAULT_METRICS = ["kcal"]
+
+
+class ComponentInUseError(ValueError):
+    pass
 
 
 def parse_amount(amount: Numeric, strict: bool) -> Optional[Decimal]:
@@ -27,25 +26,12 @@ def parse_amount(amount: Numeric, strict: bool) -> Optional[Decimal]:
         return None
 
 
-def can_delete_component(
-    component: Union[Ingredient, Recipe], view: Optional[QWidget] = None
-) -> bool:
+def check_unused(component: Union[Ingredient, Recipe]) -> None:
     if component._used:
-        if view:
-            used_name = list(component._used.keys())[0].display_name()
-            show_error(
-                view,
-                f"Cannot delete {component.display_name()}. It is used in {used_name}.",
-            )
-        return False
-    else:
-        return True
-
-
-def confirm_delete(kind: str, name: str, view: Optional[QWidget]) -> bool:
-    return view is None or ask_confirmation(
-        view, f"Delete the {kind} '{name}'? This cannot be undone."
-    )
+        used_name = list(component._used.keys())[0].display_name()
+        raise ComponentInUseError(
+            f"Cannot delete {component.display_name()}. It is used in {used_name}."
+        )
 
 
 class Cookbook:
@@ -56,7 +42,6 @@ class Cookbook:
         self.recipes: list[Recipe] = []
         self.mealplans: list[Mealplan] = []
         self.path: Optional[str] = None
-        self.window: Optional[MainWindow] = None
 
     @classmethod
     def load(cls, path: str) -> Cookbook:
@@ -130,23 +115,13 @@ class Cookbook:
                 ing.metrics[new] = ing.metrics.pop(old)
         return True
 
-    def delete_metric(self, index: int, view: Optional[QWidget] = None) -> bool:
-        metric = self.metrics[index]
-        used = any(ing.get_metric(metric) != 0 for ing in self.ingredients)
-        if (
-            used
-            and view
-            and not ask_confirmation(
-                view,
-                f"Remove the metric '{metric}'? Its values will be deleted from all ingredients.",
-                "Remove",
-            )
-        ):
-            return False
-        del self.metrics[index]
+    def is_metric_used(self, metric: str) -> bool:
+        return any(ing.get_metric(metric) != 0 for ing in self.ingredients)
+
+    def delete_metric(self, index: int) -> None:
+        metric = self.metrics.pop(index)
         for ing in self.ingredients:
             ing.metrics.pop(metric, None)
-        return True
 
     def register_component(self, component: Union[Ingredient, Recipe]) -> bool:
         if component._id in self._components:
@@ -171,33 +146,22 @@ class Cookbook:
     def register_mealplan(self, mealplan: Mealplan) -> None:
         self.mealplans.append(mealplan)
 
-    def delete_ingredient(self, index: int, view: Optional[QWidget] = None) -> None:
+    def delete_ingredient(self, index: int) -> None:
         ing = self.ingredients[index]
-        if can_delete_component(ing, view) and confirm_delete(
-            "ingredient", ing.display_name(), view
-        ):
-            del self.ingredients[index]
-            del self._components[ing._id]
+        check_unused(ing)
+        del self.ingredients[index]
+        del self._components[ing._id]
 
-    def delete_recipe(self, index: int, view: Optional[QWidget] = None) -> None:
+    def delete_recipe(self, index: int) -> None:
         recipe = self.recipes[index]
-        if not can_delete_component(recipe, view) or not confirm_delete(
-            "recipe", recipe.display_name(), view
-        ):
-            return
-        if recipe.window != None:
-            recipe.window.deleteLater()
-            recipe.window = None
+        check_unused(recipe)
         for component, _ in recipe.amounts:
             self.unlink_component(recipe, component)
         del self.recipes[index]
         del self._components[recipe._id]
 
-    def delete_mealplan(self, index: int, view: Optional[QWidget] = None) -> None:
-        mealplan = self.mealplans[index]
-        if not confirm_delete("meal plan", mealplan.display_name(), view):
-            return
-        mealplan._clear()
+    def delete_mealplan(self, index: int) -> None:
+        self.mealplans[index]._clear()
         del self.mealplans[index]
 
     def link_component(

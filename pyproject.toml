@@ -21,12 +21,15 @@ classifiers = [
 ]
 keywords = ["cooking", "recipes"]
 
-dependencies = ["PyQt6>=6.6.0,<7.0.0"]
+dependencies = []
+
+[project.optional-dependencies]
+gui = ["PyQt6>=6.6.0,<7.0.0"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-	"kytchen/*.py",
-	"kytchen/*.png",
+	"kytchen/**/*.py",
+	"kytchen/gui/*.png",
 ]
 
 [project.urls]
@@ -37,7 +40,7 @@ Repository = "https://github.com/gonzalezcastillo/kytchen"
 path = "kytchen/__init__.py"
 
 [project.gui-scripts]
-kytchen = "kytchen.app:main"
+kytchen = "kytchen.gui:main"
 
 [tool.ruff.format]
 skip-magic-trailing-comma = true

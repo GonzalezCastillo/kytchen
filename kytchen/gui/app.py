@@ -1,5 +1,6 @@
 from __future__ import annotations
 from typing import Optional, cast
+from pathlib import Path
 import sys, os, signal
 
 from PyQt6.QtWidgets import (
@@ -15,9 +16,9 @@ from PyQt6.QtWidgets import (
     QFileDialog,
 )
 from PyQt6.QtCore import Qt, QSettings, QTimer
-from PyQt6.QtGui import QCloseEvent, QShowEvent
+from PyQt6.QtGui import QCloseEvent, QIcon, QShowEvent
 
-from .cookbook import Cookbook
+from ..cookbook import Cookbook
 from .ingredient import IngredientTable
 from .recipe import RecipeDashTable
 from .mealplan import MealplanDashTable
@@ -31,11 +32,14 @@ from .widgets import (
     ClickLabel,
 )
 from .tables import SelectionClearer
-from . import __version__
+from .windows import find_window
+from .. import __version__
 
 os.environ["QT_LOGGING_RULES"] = "*.warning=false"
 
 settings = QSettings("SGCink", "Kytchen")
+
+ICON_PATH = Path(__file__).parent / "kytchen.png"
 
 
 def select_file(parent: Optional[QWidget], save: bool) -> Optional[str]:
@@ -54,20 +58,22 @@ def select_file(parent: Optional[QWidget], save: bool) -> Optional[str]:
     return file_path
 
 
-def write_cookbook(cookbook: Cookbook, path: str) -> bool:
+def write_cookbook(parent: Optional[QWidget], cookbook: Cookbook, path: str) -> bool:
     try:
         cookbook.save(path)
     except OSError as error:
-        show_error(cookbook.window, f"Could not save {path}: {error}")
+        show_error(parent, f"Could not save {path}: {error}")
         return False
     return True
 
 
-def safe_save(cookbook: Cookbook, please: bool = False) -> bool:
+def safe_save(
+    parent: Optional[QWidget], cookbook: Cookbook, please: bool = False
+) -> bool:
     if cookbook.is_empty() and not please:
         return True
-    path = cookbook.path or select_file(cookbook.window, True)
-    if path is None or not write_cookbook(cookbook, path):
+    path = cookbook.path or select_file(parent, True)
+    if path is None or not write_cookbook(parent, cookbook, path):
         return False
     cookbook.set_path(path)
     settings.setValue("last_file", os.path.abspath(path))
@@ -144,7 +150,7 @@ class HomeView(QWidget):
     def save_as(self) -> None:
         path = select_file(self, True)
         if path is not None:
-            write_cookbook(self.cookbook, path)
+            write_cookbook(self.window(), self.cookbook, path)
 
 
 class AboutWindow(QWidget):
@@ -158,9 +164,11 @@ class AboutWindow(QWidget):
         general_margin(self.vbox)
         self.vbox.setAlignment(Qt.AlignmentFlag.AlignHCenter)
 
+        icon = QLabel()
+        icon.setPixmap(QIcon(str(ICON_PATH)).pixmap(96, 96))
         name = Title("Kytchen")
         version = Subtitle(f"Version {__version__}")
-        desc = QLabel('<a href="https://kytchen.sgc.ink">kytchen.sgc.ink</a>')
+        desc = QLabel('<a href="https://sgc.ink/work">sgc.ink/work</a>')
         desc.setOpenExternalLinks(True)
         license0 = QLabel(
             "Copyright © Samuel González-Castillo\n\
@@ -169,7 +177,7 @@ This program is distributed under the MIT license"
         license0.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.vbox.addStretch()
-        for widget in [name, version, desc]:
+        for widget in [icon, name, version, desc]:
             self.vbox.addWidget(widget, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.vbox.addSpacing(20)
         self.vbox.addWidget(license0, alignment=Qt.AlignmentFlag.AlignHCenter)
@@ -281,7 +289,6 @@ class MainWindow(QMainWindow):
         self.views = [HomeView(self, cookbook), *self.metric_views(), metric_table]
         for view in self.views:
             self.stack.addWidget(view)
-        self.cookbook.window = self
         self.sidebar.setCurrentRow(0)
 
     def metric_views(self) -> list[QWidget]:
@@ -298,24 +305,23 @@ class MainWindow(QMainWindow):
             self.stack.insertWidget(index, view)
             self.stack.removeWidget(old)
             old.deleteLater()
-        for recipe in self.cookbook.recipes:
-            if recipe.window != None:
-                recipe.window.refresh()
-        for mealplan in self.cookbook.mealplans:
-            if mealplan.window != None:
-                mealplan.window.refresh()
+        windows = [find_window(recipe) for recipe in self.cookbook.recipes]
+        windows += [find_window(mealplan) for mealplan in self.cookbook.mealplans]
+        for window in windows:
+            if window is not None:
+                window.refresh()
 
     def save_update(self) -> None:
-        if safe_save(self.cookbook, please=True):
+        if safe_save(self, self.cookbook, please=True):
             self.set_cookbook(self.cookbook)
 
     def new_cookbook(self) -> None:
-        if not safe_save(self.cookbook):
+        if not safe_save(self, self.cookbook):
             return
         self.set_cookbook(Cookbook())
 
     def open_cookbook(self) -> bool:
-        if not safe_save(self.cookbook):
+        if not safe_save(self, self.cookbook):
             return False
         path = select_file(self, False)
         if path is None:
@@ -332,7 +338,7 @@ class MainWindow(QMainWindow):
         # TODO: Ask user if they want to save changes before closing
         if event is None:
             return
-        if self.save_on_close and not safe_save(self.cookbook):
+        if self.save_on_close and not safe_save(self, self.cookbook):
             event.ignore()
             return
         event.accept()

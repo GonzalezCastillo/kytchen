@@ -2,12 +2,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Optional, cast
 
 if TYPE_CHECKING:
-    from .cookbook import Cookbook
+    from ..cookbook import Cookbook
 
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QInputDialog, QLabel, QWidget
 
 from .tables import CoreTableModel, FixTable
+from .widgets import ask_confirmation
 
 
 class MetricModel(CoreTableModel):
@@ -51,8 +52,15 @@ class MetricModel(CoreTableModel):
                 context = f"The metric '{metric.strip()}' already exists.\n"
 
     def delete_entry(self, row: int) -> None:
-        if self.cookbook.delete_metric(row, cast(Optional[QWidget], self.parent())):
-            self.changed.emit()
+        metric = self.content[row]
+        if self.cookbook.is_metric_used(metric) and not ask_confirmation(
+            cast(Optional[QWidget], self.parent()),
+            f"Remove the metric '{metric}'? Its values will be deleted from all ingredients.",
+            "Remove",
+        ):
+            return
+        self.cookbook.delete_metric(row)
+        self.changed.emit()
 
 
 class MetricTable(FixTable):

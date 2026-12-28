@@ -1,3 +1,3 @@
-from kytchen.app import main
+from kytchen.gui import main
 
 main()

@@ -2,8 +2,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Iterable, Optional, Union
 
 if TYPE_CHECKING:
-    from .mealplan import Mealplan
-    from .recipe import Recipe
+    from ..ingredient import Ingredient
+    from ..mealplan import Mealplan
+    from ..recipe import Recipe
 
 from PyQt6.QtCore import Qt, pyqtSignal, QLocale, QEvent
 from PyQt6.QtWidgets import (
@@ -20,7 +21,8 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtGui import QColor, QFont, QMouseEvent, QPalette
 from decimal import Decimal
-from .numeric import metric_strings
+from ..cookbook import ComponentInUseError, check_unused
+from ..numeric import metric_strings
 
 
 def show_error(view: Optional[QWidget], msg: str) -> None:
@@ -48,6 +50,21 @@ def ask_confirmation(view: Optional[QWidget], msg: str, action: str = "Delete") 
     msg_box.setDefaultButton(msg_box.addButton(QMessageBox.StandardButton.Cancel))
     msg_box.exec()
     return msg_box.clickedButton() is confirm_button
+
+
+def confirm_delete(view: Optional[QWidget], kind: str, name: str) -> bool:
+    return ask_confirmation(view, f"Delete the {kind} '{name}'? This cannot be undone.")
+
+
+def confirm_delete_component(
+    view: Optional[QWidget], kind: str, component: Union[Ingredient, Recipe]
+) -> bool:
+    try:
+        check_unused(component)
+    except ComponentInUseError as error:
+        show_error(view, str(error))
+        return False
+    return confirm_delete(view, kind, component.display_name())
 
 
 def component_choices(components: Iterable[Any]) -> dict[str, str]:

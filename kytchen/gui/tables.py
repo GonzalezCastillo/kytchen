@@ -2,9 +2,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Optional, Union, cast
 
 if TYPE_CHECKING:
-    from .ingredient import Ingredient
-    from .mealplan import Mealplan
-    from .recipe import Recipe
+    from ..ingredient import Ingredient
+    from ..mealplan import Mealplan
+    from ..recipe import Recipe
 
 import math
 
@@ -33,15 +33,17 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtGui import QAction, QKeySequence, QMouseEvent, QPalette, QShortcut
 from decimal import Decimal
-from .numeric import num_string, exact_string, amount_string
+from ..numeric import num_string, exact_string, amount_string
 from .widgets import (
     show_error,
     symbol_button,
     component_choices,
     ask_choice,
     no_margin,
+    DetailView,
     Subtitle,
 )
+from .windows import open_window
 from .delegates import ButtonDelegate, ChoiceDelegate
 
 
@@ -436,11 +438,16 @@ class SortTable(CoreTable):
 
 
 class DashboardTableModel(SortTableModel):
+    def new_window(self, row: int, parent: Optional[QWidget]) -> DetailView:
+        raise NotImplementedError
+
     def action(self, index: QModelIndex) -> None:
         index = self.source_index(index)
         if not index.isValid() or not 0 <= index.row() < len(self.content):
             return
-        self.content[index.row()].get_window()
+        row = index.row()
+        parent = cast(QWidget, self.parent()).window()
+        open_window(self.content[row], lambda: self.new_window(row, parent))
 
     def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole) -> Any:
         if role == Qt.ItemDataRole.DisplayRole or role == Qt.ItemDataRole.EditRole:
